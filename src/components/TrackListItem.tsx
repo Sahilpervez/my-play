@@ -1,11 +1,13 @@
 import { colors } from '@/constants/tokens'
 import ITrackData from '@/data/interfafce/ITrackData'
 import { usePlayer } from '@/providers/PlayerProvider'
-import { MaterialCommunityIcons } from '@expo/vector-icons'
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons'
 import { Asset } from 'expo-asset'
+import { useAudioPlayerStatus } from 'expo-audio'
 import { Image } from 'expo-image'
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
+import LoaderKitView from 'react-native-loader-kit'
 
 const TrackListItem = (props: { track: ITrackData; isLast: boolean }) => {
 	const track = props.track
@@ -15,7 +17,19 @@ const TrackListItem = (props: { track: ITrackData; isLast: boolean }) => {
 
 	const assetImage = Asset.fromModule(require('../../assets/unknown_track.png'))
 
-	const { setCurrentPlaying } = usePlayer()
+	const { setCurrentPlaying, currentPlaying, player } = usePlayer()
+
+	const playerStatus = useAudioPlayerStatus(player!)
+
+	const [isPlaying, setIsPlaying] = useState<boolean>(false)
+
+	useEffect(() => {
+		if (currentPlaying?.url === track.url) {
+			setIsPlaying(true)
+		} else {
+			setIsPlaying(false)
+		}
+	}, [currentPlaying, playerStatus])
 
 	return (
 		<Pressable
@@ -24,11 +38,55 @@ const TrackListItem = (props: { track: ITrackData; isLast: boolean }) => {
 			}}
 		>
 			<View style={{ ...trackListCardStyle.container, borderBottomWidth: 0 }}>
-				<Image source={image ?? assetImage} style={{ borderRadius: 10, height: 70, width: 70 }} />
+				<View>
+					<Image source={image ?? assetImage} style={{ borderRadius: 10, height: 70, width: 70 }} />
+					{isPlaying ? (
+						<View
+							style={{
+								justifyContent: 'center',
+								alignItems: 'center',
+								position: 'absolute',
+								height: 70,
+								width: 70,
+								borderRadius: 10,
+								backgroundColor: '#00000074',
+							}}
+						>
+							{playerStatus.playing ? (
+								<LoaderKitView
+									name="LineScaleParty"
+									style={{ height: 25, width: 25 }}
+									color={'white'}
+									animationSpeedMultiplier={0.6}
+								/>
+							) : playerStatus.didJustFinish ? (
+								<Ionicons name="reload" style={{ color: 'white' }} size={25} />
+							) : (
+								<Ionicons
+									name="play"
+									style={{
+										justifyContent: 'center',
+										alignItems: 'center',
+										color: 'white',
+									}}
+									size={25}
+								/>
+							)}
+						</View>
+					) : (
+						<View></View>
+					)}
+				</View>
 
 				<View style={trackListCardStyle.descriptionLayoutStyle}>
 					<View style={trackListCardStyle.descriptionCardStyle}>
-						<Text style={trackListCardStyle.titleTextStyle} numberOfLines={2}>
+						<Text
+							style={{
+								...trackListCardStyle.titleTextStyle,
+								color: isPlaying ? colors.primary : 'white',
+							}}
+							numberOfLines={2}
+						>
 							{title}
 						</Text>
 						{artistName !== undefined && (

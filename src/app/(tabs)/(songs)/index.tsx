@@ -1,25 +1,39 @@
 import TracksList from '@/components/TracksList'
-import library from '@/data/library'
+import { colors } from '@/constants/tokens'
+import ITrackData from '@/data/interfafce/ITrackData'
+// import library from '@/data/library'
 import { trackTitleFilter } from '@/helpers/filter'
+import { useMusicStore } from '@/hooks/useMusicStore'
 import { defaultStyles } from '@/styles'
-import React, { useMemo, useState } from 'react'
-import {
-	Keyboard,
-	ScrollView,
-	StyleSheet,
-	TextInput,
-	TouchableWithoutFeedback,
-	View,
-} from 'react-native'
+import React, { useEffect, useMemo, useState } from 'react'
+import { Keyboard, ScrollView, TextInput, TouchableWithoutFeedback, View } from 'react-native'
+import LoaderKitView from 'react-native-loader-kit'
 
 const SongsScreen = () => {
 	const [search, setSearch] = useState('')
 
-	const filteredTracks = useMemo(() => {
-		if (!search) return library
+	const [isLoadingData, setisLoadingData] = useState(false)
 
-		return library.filter(trackTitleFilter(search))
+	const { isLoadingSongsData, songs } = useMusicStore()
+
+	const [tracks, setTracks] = useState<ITrackData[]>([])
+
+	const filteredTracks = useMemo(() => {
+		console.log(`song length : ${songs.length}`)
+		if (!search) return songs
+
+		const filteredSongs = songs.filter(trackTitleFilter(search))
+		setTracks(filteredSongs)
+		return filteredSongs
 	}, [search])
+
+	useEffect(() => {
+		setisLoadingData(isLoadingSongsData)
+	}, [isLoadingSongsData])
+
+	useEffect(() => {
+		setTracks(songs)
+	}, [songs])
 
 	return (
 		<View style={defaultStyles.container}>
@@ -39,18 +53,20 @@ const SongsScreen = () => {
 			</View>
 			<TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
 				<ScrollView contentInsetAdjustmentBehavior="automatic">
-					<TracksList scrollEnabled={true} tracks={filteredTracks} />
+					{isLoadingData ? (
+						<LoaderKitView
+							name="BallClipRotatePulse"
+							style={{ height: 50, width: 50, alignSelf: 'center', marginTop: 200 }}
+							color={colors.textMuted}
+							animationSpeedMultiplier={1}
+						/>
+					) : (
+						<TracksList scrollEnabled={true} tracks={tracks} />
+					)}
 				</ScrollView>
 			</TouchableWithoutFeedback>
 		</View>
 	)
 }
-
-const styles = StyleSheet.create({
-	icon: {
-		marginRight: 10,
-		color: 'white',
-	},
-})
 
 export default SongsScreen

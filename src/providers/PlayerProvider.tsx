@@ -1,5 +1,5 @@
 import ITrackData from '@/data/interfafce/ITrackData'
-import { AudioPlayer, useAudioPlayer } from 'expo-audio'
+import { AudioPlayer, setAudioModeAsync, useAudioPlayer } from 'expo-audio'
 import { createContext, PropsWithChildren, useContext, useEffect, useState } from 'react'
 
 export type PlayerContextType = {
@@ -17,6 +17,14 @@ const PlayerContext = createContext<PlayerContextType>({
 export default function PlayerProvider({ children }: PropsWithChildren) {
 	const [currentPlaying, setCurrentPlaying] = useState<ITrackData | undefined>(undefined)
 	const audioPlayer = useAudioPlayer()
+
+	setAudioModeAsync({
+		shouldPlayInBackground: true,
+		playsInSilentMode: true,
+		interruptionModeAndroid: 'duckOthers',
+		interruptionMode: 'duckOthers',
+		shouldRouteThroughEarpiece: true,
+	})
 
 	useEffect(() => {
 		audioPlayer.replace({ uri: currentPlaying?.url })
