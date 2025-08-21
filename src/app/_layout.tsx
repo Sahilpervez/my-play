@@ -22,6 +22,7 @@ const RootNavigation = () => {
 
 	useEffect(() => {
 		const load = async () => {
+			// console.log('useEffect in : RootNavigation')
 			toggleIsLoadingSongsData(true)
 			await loadFromStorage()
 			const files = await scanMusicFiles({

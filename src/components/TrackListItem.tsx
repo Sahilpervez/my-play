@@ -1,120 +1,120 @@
 import { colors } from '@/constants/tokens'
 import ITrackData from '@/data/interfafce/ITrackData'
+import { useMusicStore } from '@/hooks/useMusicStore'
 import { usePlayer } from '@/providers/PlayerProvider'
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons'
+import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { Asset } from 'expo-asset'
-import { useAudioPlayerStatus } from 'expo-audio'
+import { setStringAsync } from 'expo-clipboard'
 import { Image } from 'expo-image'
-import React, { useEffect, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import React, { useCallback, useMemo } from 'react'
+import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import LoaderKitView from 'react-native-loader-kit'
 
-const TrackListItem = (props: { track: ITrackData; isLast: boolean }) => {
-	const track = props.track
-	const title: string = track.title
-	const image: string | undefined = track.artwork === undefined ? undefined : track.artwork?.url
-	const artistName: string | undefined = track.artist === undefined ? undefined : track.artist.name
+const TrackListItem = React.memo(
+	(props: { track: ITrackData; isLast: boolean }) => {
+		const track = props.track
+		const { setCurrentPlaying, currentPlaying } = usePlayer()
+		const { isLoadingSongImages } = useMusicStore()
 
-	const assetImage = Asset.fromModule(require('../../assets/unknown_track.png'))
+		// Memoize expensive calculations
+		const assetImage = useMemo(
+			() => Asset.fromModule(require('../../assets/unknown_track.png')),
+			[],
+		)
 
-	const { setCurrentPlaying, currentPlaying, player } = usePlayer()
+		// Simplified playing state calculation - no useEffect needed
+		const isPlaying = currentPlaying?.url === track.url
 
-	const playerStatus = useAudioPlayerStatus(player!)
+		// Memoize image source to prevent unnecessary re-renders
+		const imageSource = useMemo(() => {
+			if (isLoadingSongImages) return assetImage
+			return track.artwork?.url ?? assetImage
+		}, [track.artwork?.url, isLoadingSongImages, assetImage])
 
-	const [isPlaying, setIsPlaying] = useState<boolean>(false)
+		// Memoize callback functions to prevent recreation
+		const handleTrackPress = useCallback(() => {
+			console.log(`track : ${track.title ?? 'trackName'}`)
+			setCurrentPlaying(track)
+		}, [track, setCurrentPlaying])
 
-	useEffect(() => {
-		if (currentPlaying?.url === track.url) {
-			setIsPlaying(true)
-		} else {
-			setIsPlaying(false)
-		}
-	}, [currentPlaying, playerStatus])
+		const handleDotsPress = useCallback(() => {
+			setStringAsync(track.artwork?.url ?? '')
+		}, [track.artwork?.url])
 
-	return (
-		<Pressable
-			onPress={() => {
-				setCurrentPlaying(track)
-			}}
-		>
-			<View style={{ ...trackListCardStyle.container, borderBottomWidth: 0 }}>
-				<View>
-					<Image source={image ?? assetImage} style={{ borderRadius: 10, height: 70, width: 70 }} />
-					{isPlaying ? (
-						<View
-							style={{
-								justifyContent: 'center',
-								alignItems: 'center',
-								position: 'absolute',
-								height: 70,
-								width: 70,
-								borderRadius: 10,
-								backgroundColor: '#00000074',
-							}}
-						>
-							{playerStatus.playing ? (
+		// Memoize styles to prevent recreation
+		const titleStyle = useMemo(
+			() => [trackListCardStyle.titleTextStyle, { color: isPlaying ? colors.primary : 'white' }],
+			[isPlaying],
+		)
+
+		const playingOverlayStyle = useMemo(
+			() => ({
+				justifyContent: 'center' as const,
+				alignItems: 'center' as const,
+				position: 'absolute' as const,
+				height: 70,
+				width: 70,
+				borderRadius: 10,
+				backgroundColor: '#00000074',
+			}),
+			[],
+		)
+
+		return (
+			<Pressable
+				onPress={handleTrackPress}
+				style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}
+			>
+				<View style={trackListCardStyle.container}>
+					<View>
+						<Image source={imageSource} style={trackListCardStyle.imageStyle} contentFit="cover" />
+						{isPlaying && (
+							<View style={playingOverlayStyle}>
 								<LoaderKitView
 									name="LineScaleParty"
-									style={{ height: 25, width: 25 }}
+									style={trackListCardStyle.loaderStyle}
 									color={'white'}
 									animationSpeedMultiplier={0.6}
 								/>
-							) : playerStatus.didJustFinish ? (
-								<Ionicons name="reload" style={{ color: 'white' }} size={25} />
-							) : (
-								<Ionicons
-									name="play"
-									style={{
-										justifyContent: 'center',
-										alignItems: 'center',
-										color: 'white',
-									}}
-									size={25}
-								/>
-							)}
-						</View>
-					) : (
-						<View></View>
-					)}
-				</View>
-
-				<View style={trackListCardStyle.descriptionLayoutStyle}>
-					<View style={trackListCardStyle.descriptionCardStyle}>
-						<Text
-							style={{
-								...trackListCardStyle.titleTextStyle,
-								color: isPlaying ? colors.primary : 'white',
-							}}
-							numberOfLines={2}
-						>
-							{title}
-						</Text>
-						{artistName !== undefined && (
-							<Text style={trackListCardStyle.subtitleTextStyle}>{artistName}</Text>
+							</View>
 						)}
 					</View>
-					<View style={{ paddingHorizontal: 7, paddingVertical: 5 }}>
-						<MaterialCommunityIcons name="dots-horizontal" size={25} color={'white'} />
+
+					<View style={trackListCardStyle.descriptionLayoutStyle}>
+						<View style={trackListCardStyle.descriptionCardStyle}>
+							<Text style={titleStyle} numberOfLines={2}>
+								{track.title}
+							</Text>
+							{track.artist?.name && (
+								<Text style={trackListCardStyle.subtitleTextStyle} numberOfLines={1}>
+									{track.artist.name}
+								</Text>
+							)}
+						</View>
+						<View style={trackListCardStyle.dotsContainer}>
+							<TouchableOpacity onPress={handleDotsPress}>
+								<MaterialCommunityIcons name="dots-horizontal" size={25} color={'white'} />
+							</TouchableOpacity>
+						</View>
 					</View>
 				</View>
-			</View>
-			{
-				<View
-					style={{
-						height: 1,
-						width: '100%',
-						justifyContent: 'center',
-						flexDirection: 'row',
-					}}
-				>
-					<View
-						style={{ height: 1, width: '70%', backgroundColor: '#ffffff80', opacity: 0.4 }}
-					></View>
+				<View style={trackListCardStyle.separatorContainer}>
+					<View style={trackListCardStyle.separator} />
 				</View>
-			}
-		</Pressable>
-	)
-}
+			</Pressable>
+		)
+	},
+	(prevProps, nextProps) => {
+		// Custom comparison to prevent unnecessary re-renders
+		return (
+			prevProps.track.url === nextProps.track.url &&
+			prevProps.track.title === nextProps.track.title &&
+			prevProps.track.artist?.name === nextProps.track.artist?.name &&
+			prevProps.track.artwork?.url === nextProps.track.artwork?.url &&
+			prevProps.isLast === nextProps.isLast
+		)
+	},
+)
 
 const trackListCardStyle = StyleSheet.create({
 	container: {
@@ -124,6 +124,12 @@ const trackListCardStyle = StyleSheet.create({
 		marginHorizontal: 16,
 		marginBottom: 10,
 		paddingTop: 10,
+		borderBottomWidth: 0,
+	},
+	imageStyle: {
+		borderRadius: 10,
+		height: 70,
+		width: 70,
 	},
 	descriptionLayoutStyle: {
 		flex: 1,
@@ -141,14 +147,34 @@ const trackListCardStyle = StyleSheet.create({
 	titleTextStyle: {
 		color: 'white',
 		fontWeight: '600',
-		fontSize: 18,
+		fontSize: 16,
 		paddingTop: 5,
 	},
 	subtitleTextStyle: {
 		color: '#ffffffaa',
 		fontWeight: '400',
-		fontSize: 14,
+		fontSize: 12,
 		paddingBottom: 5,
+	},
+	dotsContainer: {
+		paddingHorizontal: 7,
+		paddingVertical: 5,
+	},
+	loaderStyle: {
+		height: 25,
+		width: 25,
+	},
+	separatorContainer: {
+		height: 1,
+		width: '100%',
+		justifyContent: 'center',
+		flexDirection: 'row',
+	},
+	separator: {
+		height: 1,
+		width: '70%',
+		backgroundColor: '#ffffff80',
+		opacity: 0.4,
 	},
 })
 

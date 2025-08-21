@@ -23,13 +23,18 @@ export default function PlayerProvider({ children }: PropsWithChildren) {
 		playsInSilentMode: true,
 		interruptionModeAndroid: 'duckOthers',
 		interruptionMode: 'duckOthers',
-		shouldRouteThroughEarpiece: true,
+		shouldRouteThroughEarpiece: false,
 	})
 
 	useEffect(() => {
-		audioPlayer.replace({ uri: currentPlaying?.url })
-		audioPlayer.play()
-	}, [currentPlaying])
+		if (currentPlaying?.url && audioPlayer) {
+			// Only replace if URL actually changed to prevent unnecessary audio interruptions
+			if (audioPlayer.uri !== currentPlaying.url) {
+				audioPlayer.replace({ uri: currentPlaying.url })
+			}
+			audioPlayer.play()
+		}
+	}, [currentPlaying?.url]) // Only depend on URL, not entire object
 
 	return (
 		<PlayerContext.Provider

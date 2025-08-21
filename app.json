@@ -28,6 +28,9 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#000000"
       },
+      "permissions": [
+        "android.permission.MANAGE_MEDIA"
+      ],
       "edgeToEdgeEnabled": true,
       "newArchEnabled": false
     },

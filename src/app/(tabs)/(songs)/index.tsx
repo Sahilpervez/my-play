@@ -19,7 +19,7 @@ const SongsScreen = () => {
 	const [tracks, setTracks] = useState<ITrackData[]>([])
 
 	const filteredTracks = useMemo(() => {
-		console.log(`song length : ${songs.length}`)
+		// console.log(`song length : ${songs.length}`)
 		if (!search) return songs
 
 		const filteredSongs = songs.filter(trackTitleFilter(search))
@@ -28,10 +28,12 @@ const SongsScreen = () => {
 	}, [search])
 
 	useEffect(() => {
+		// console.log('useEffect 1 in : SongsScreen')
 		setisLoadingData(isLoadingSongsData)
 	}, [isLoadingSongsData])
 
 	useEffect(() => {
+		// console.log('useEffect 2 in : SongsScreen')
 		setTracks(songs)
 	}, [songs])
 

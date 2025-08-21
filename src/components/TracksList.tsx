@@ -1,6 +1,5 @@
 import { colors } from '@/constants/tokens'
 import ITrackData from '@/data/interfafce/ITrackData'
-import library from '@/data/library'
 import { defaultStyles } from '@/styles'
 import { Asset } from 'expo-asset'
 import { Image } from 'expo-image'
@@ -26,13 +25,13 @@ const TracksList = ({ tracks, ...filtelistProps }: TracksListProps) => {
 			data={tracks}
 			ListFooterComponent={<View style={{ height: 200, backgroundColor: 'transparent' }}></View>}
 			renderItem={({ item, index }) => {
-				return <TrackListItem track={item} isLast={index === library.length - 1} />
+				return <TrackListItem track={item} isLast={index === tracks.length - 1} />
 			}}
 		/>
 	)
 }
 
-export default TracksList
+export default React.memo(TracksList)
 
 const trackListStyle = StyleSheet.create({
 	emptyTextStyle: {

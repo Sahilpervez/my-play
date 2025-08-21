@@ -1,5 +1,4 @@
 import ITrackData from '@/data/interfafce/ITrackData'
-import { MusicInfoResponse } from '@/helpers/MusicInfo'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { create } from 'zustand'
 
@@ -15,7 +14,7 @@ type MusicState = {
 	addToPlaylist: (playlist: string, songId: string) => void
 	removeFromPlaylist: (playlist: string, songId: string) => void
 	loadFromStorage: () => Promise<void>
-	updatePictures: (metaData: Map<string, MusicInfoResponse | null>) => void
+	updatePictures: (metaData: Map<string, string | null>) => void
 	toggleIsLoadingSongsImages: (status: boolean) => void
 	toggleIsLoadingSongsData: (status: boolean) => void
 }
@@ -64,15 +63,28 @@ export const useMusicStore = create<MusicState>((set, get) => ({
 	},
 
 	updatePictures: (metaData) => {
-		const { songs } = get()
-		const updatedSongs = songs.map((song) => {
-			const songMetadata = metaData.get(song.url)?.picture?.pictureData ?? undefined
+		set({ isLoadingSongImages: true })
+
+		// Use batch updates to prevent multiple re-renders
+		set((state) => {
+			const updatedSongs = state.songs.map((song) => {
+				const fileMetaData = metaData.get(song.url)
+				if (!fileMetaData) return song
+
+				return {
+					...song,
+					artwork: {
+						url: `data:image/jpeg;base64,${fileMetaData}`,
+						bytes: undefined,
+					},
+				}
+			})
+
 			return {
-				...song,
-				artwork: { url: songMetadata, bytes: undefined },
+				songs: updatedSongs,
+				isLoadingSongImages: false,
 			}
 		})
-		set({ songs: updatedSongs })
 	},
 
 	loadFromStorage: async () => {

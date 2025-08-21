@@ -6,8 +6,9 @@ import { useAudioPlayerStatus } from 'expo-audio'
 import { Image } from 'expo-image'
 import React from 'react'
 import { Dimensions, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import FloatingProgressBar from './FloatingProgressBar'
 
-const FloatingPlayer = () => {
+const FloatingPlayer = React.memo(() => {
 	const { player, currentPlaying, setCurrentPlaying } = usePlayer()
 
 	if (currentPlaying === undefined) {
@@ -22,8 +23,11 @@ const FloatingPlayer = () => {
 
 	return (
 		<TouchableOpacity
-			activeOpacity={0.9}
-			style={[styles.container, { position: 'absolute', left: 8, right: 8, bottom: 78 }]}
+			activeOpacity={0.99}
+			style={[
+				styles.container,
+				{ position: 'absolute', left: 8, right: 8, bottom: 78, paddingBottom: 10 },
+			]}
 		>
 			<Image source={currentPlaying.artwork?.url ?? assetImage} style={styles.imageContainer} />
 			<View
@@ -73,7 +77,9 @@ const FloatingPlayer = () => {
 							}}
 						>
 							<Ionicons
-								name={playerStatus.playing ? 'pause' : 'play'}
+								name={
+									playerStatus.didJustFinish ? 'reload' : playerStatus.playing ? 'pause' : 'play'
+								}
 								size={20}
 								color={'white'}
 								style={{ marginRight: 8 }}
@@ -88,9 +94,10 @@ const FloatingPlayer = () => {
 					></Ionicons>
 				</View>
 			</View>
+			<FloatingProgressBar />
 		</TouchableOpacity>
 	)
-}
+})
 
 export default FloatingPlayer
 

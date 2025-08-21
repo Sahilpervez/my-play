@@ -17,6 +17,7 @@ const TabsNavigation = () => {
 
 	useEffect(() => {
 		if (currentPlaying !== undefined) {
+			// console.log('useEffect in : TabsNavigation')
 			setShowFloatingPlayer(true)
 		}
 	}, [currentPlaying])

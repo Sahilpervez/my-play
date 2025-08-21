@@ -1,11 +1,11 @@
 import ITrackData from '@/data/interfafce/ITrackData'
 import * as MediaLibrary from 'expo-media-library'
-import MusicInfo, { MusicInfoResponse } from './MusicInfo'
+import { getAudioAlbumArt, getAudioAlbumArtList } from './GetAudioAlbumArt'
 
 export type scanMusicFilesProps = {
 	toggleLoadingSongs: (status: boolean) => void
 	toggleLoadingImages: (status: boolean) => void
-	updateSongImages: (metaData: Map<string, MusicInfoResponse | null>) => void
+	updateSongImages: (metaData: Map<string, string | null>) => void
 }
 
 export const scanMusicFiles = async ({
@@ -14,9 +14,9 @@ export const scanMusicFiles = async ({
 	updateSongImages,
 }: scanMusicFilesProps): Promise<ITrackData[]> => {
 	try {
-		console.log('Asking permission')
+		// console.log('Asking permission')
 		let permission = await MediaLibrary.getPermissionsAsync()
-		console.log(permission)
+		// console.log(permission)
 
 		if (permission.granted === false && permission.canAskAgain === true) {
 			permission = await MediaLibrary.requestPermissionsAsync()
@@ -30,6 +30,7 @@ export const scanMusicFiles = async ({
 		const media = await MediaLibrary.getAssetsAsync({
 			mediaType: 'audio',
 			first: 1000,
+			sortBy: 'default',
 		})
 
 		const mp3Files: MediaLibrary.Asset[] = media.assets.filter((a) => {
@@ -37,9 +38,10 @@ export const scanMusicFiles = async ({
 		})
 
 		const res: Array<ITrackData> = []
-
+		// toggleLoadingImages(true)
 		for (let index = 0; index < mp3Files.length; index++) {
 			const file = mp3Files[index]
+			const fileMetaData = await getAudioAlbumArt(file.uri)
 			// const metaData = await
 			const trackData: ITrackData = {
 				url: file.uri,
@@ -53,30 +55,26 @@ export const scanMusicFiles = async ({
 			}
 			res.push(trackData)
 		}
+		// toggleLoadingImages(false)
+
 		toggleLoadingImages(true)
 
 		const fileUris = [...res.map((file) => file.url)]
 
-		console.log(fileUris)
-		MusicInfo.getMusicInfoList(fileUris, {
-			picture: true,
-			album: false,
-			artist: false,
-			genre: false,
-			title: false,
-		})
-			.then((metaData: Map<string, MusicInfoResponse | null>) => {
-				console.log('IMAGES LOADED {then Block} !!')
+		getAudioAlbumArtList(fileUris)
+			.then((metaData: Map<string, string | null>) => {
+				// console.log('IMAGES LOADED {then Block} !!')
 				updateSongImages(metaData)
 			})
 			.catch((error) => {
 				console.error(error)
 			})
 			.finally(() => {
-				console.log('IMAGES LOADED {finally Block} !!')
+				// console.log('IMAGES LOADED {finally Block} !!')
 				toggleLoadingImages(false)
 			})
-		console.log(res.length)
+
+		// console.log(res.length)
 
 		return res
 	} catch (error) {

@@ -3,7 +3,7 @@ import * as FileSystem from 'expo-file-system'
 
 import Buffer from './Buffer'
 
-const BUFFER_SIZE = 256 * 1024
+const BUFFER_SIZE = 1024 * 1024
 
 const EMPTY = ''
 const ID3_TOKEN = 'ID3'
@@ -53,7 +53,7 @@ class MusicInfo {
 
 		for (let index = 0; index < fileUris.length; index++) {
 			const element = fileUris[index]
-			console.log(`getting data for : ${element}`)
+			// console.log(`getting data for : ${element}`)
 			const singleSongInfo = await this.getMusicInfoAsync(element, options)
 
 			res.set(element, singleSongInfo)
@@ -187,23 +187,23 @@ class MusicInfoLoader {
 		return chunk
 	}
 
-	private async processHeader(): Promise<void> {
-		let chunk = await this.read(3)
-		const token = this.bytesToString(chunk)
-		if (token !== ID3_TOKEN) throw new InvalidFileException()
+	// private async processHeader(): Promise<void> {
+	// 	let chunk = await this.read(3)
+	// 	const token = this.bytesToString(chunk)
+	// 	if (token !== ID3_TOKEN) throw new InvalidFileException()
 
-		chunk = await this.read(2)
-		this.version = this.bytesToInt([chunk[0]])
+	// 	chunk = await this.read(2)
+	// 	this.version = this.bytesToInt([chunk[0]])
 
-		await this.skip(1)
+	// 	await this.skip(1)
 
-		chunk = await this.read(4)
-		let size = 0
-		for (let i = 0; i < chunk.length; i++) {
-			size |= chunk[chunk.length - i - 1] << (i * 7)
-		}
-		this.dataSize = size
-	}
+	// 	chunk = await this.read(4)
+	// 	let size = 0
+	// 	for (let i = 0; i < chunk.length; i++) {
+	// 		size |= chunk[chunk.length - i - 1] << (i * 7)
+	// 	}
+	// 	this.dataSize = size
+	// }
 
 	private async processFrame(): Promise<void> {
 		let chunk = await this.read(4)
@@ -262,12 +262,15 @@ class MusicInfoLoader {
 	}
 
 	private async processPictureFrame(frameSize: number): Promise<void> {
+		// console.log(`Processing APIC frame with size: ${frameSize}`)
+
 		await this.skip(1)
 		let remaining = frameSize - 1
 
 		let chunk = await this.readUntilEnd()
 		remaining -= chunk.length
 		const mimeType = this.bytesToString(chunk)
+		// console.log(`MIME type: ${mimeType}`)
 
 		await this.skip(1)
 		remaining -= 1
@@ -275,19 +278,38 @@ class MusicInfoLoader {
 		chunk = await this.readUntilEnd()
 		remaining -= chunk.length
 		const description = this.bytesToString(chunk)
+		// console.log(`Description: ${description}`)
+		// console.log(`Remaining bytes for image data: ${remaining}`)
+
+		if (remaining <= 0) {
+			console.error('No bytes remaining for image data!')
+			return
+		}
 
 		const pictureData = await this.read(remaining)
+		// console.log(`Actually read ${pictureData.length} bytes of image data`)
+
+		if (pictureData.length === 0) {
+			console.error('No image data read!')
+			return
+		}
+
+		const base64Data = this.bytesToBase64(pictureData)
+		// console.log(`Generated base64 length: ${base64Data.length}`)
+
 		this.frames[PICTURE_TOKEN] = {
 			description,
-			pictureData: `data:${mimeType};base64,${this.bytesToBase64(pictureData)}`,
+			pictureData: `data:${mimeType};base64,${base64Data}`,
 		}
 	}
 
 	private bytesToString(bytes: number[]): string {
+		// Remove null bytes and convert to string
 		return bytes
-			.filter((b) => b >= 32 && b <= 126)
+			.filter((b) => b !== 0) // Only filter null bytes, keep other characters
 			.map((b) => String.fromCharCode(b))
 			.join('')
+			.trim()
 	}
 
 	private bytesToInt(bytes: number[]): number {
@@ -298,17 +320,6 @@ class MusicInfoLoader {
 		return a
 	}
 
-	private bytesToSize(bytes: number[]): number {
-		if (this.version === 3) return this.bytesToInt(bytes)
-		else {
-			let a = 0
-			for (let i = 0; i < bytes.length; i++) {
-				a |= bytes[bytes.length - i - 1] << (i * 7)
-			}
-			return a
-		}
-	}
-
 	private bytesToBase64(bytes: number[]): string {
 		let s = ''
 		for (let i = 0; i < bytes.length; i++) {
@@ -316,6 +327,47 @@ class MusicInfoLoader {
 		}
 		return encode(s)
 	}
+
+	private bytesToIntBE(bytes: number[]): number {
+		let n = 0
+		for (let i = 0; i < bytes.length; i++) {
+			n = (n << 8) | bytes[i] // Big-endian, no reversal
+		}
+		return n
+	}
+
+	private bytesToSynchsafe(bytes: number[]): number {
+		let n = 0
+		for (let i = 0; i < bytes.length; i++) {
+			n = (n << 7) | (bytes[i] & 0x7f) // 7-bit synchsafe, no reversal
+		}
+		return n
+	}
+
+	private async processHeader(): Promise<void> {
+		let chunk = await this.read(3)
+		const token = this.bytesToString(chunk)
+		if (token !== ID3_TOKEN) throw new InvalidFileException()
+
+		chunk = await this.read(2)
+		this.version = chunk[0] // Major version (3 or 4)
+
+		await this.skip(1) // Skip flags
+
+		chunk = await this.read(4)
+		// Header size is ALWAYS synchsafe in both v2.3 and v2.4
+		this.dataSize = this.bytesToSynchsafe(chunk)
+	}
+
+	private bytesToSize(bytes: number[]): number {
+		if (this.version === 3) {
+			return this.bytesToIntBE(bytes) // ID3 v2.3 uses big-endian
+		} else {
+			return this.bytesToSynchsafe(bytes) // ID3 v2.4 uses synchsafe
+		}
+	}
+
+	// Remove the old bytesToInt method since it's incorrect
 }
 
 class InvalidFileException extends Error {
